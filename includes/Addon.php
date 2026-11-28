@@ -182,16 +182,16 @@ class Addon extends \GFFeedAddOn
     }
 
     /**
-     * @param array<string, mixed> $field
+     * Current Gravity Forms passes a settings field object. Older builds passed an array.
      */
-    public function validate_webhook_url(array $field, mixed $value): void
+    public function validate_webhook_url(object|array $field, mixed $value): void
     {
         if (!is_string($value) || trim($value) === '') {
             return;
         }
 
         if (WebhookUrl::canonical($value, WebhookUrl::allowedHosts()) === null) {
-            $this->set_field_error(
+            $this->reject_setting(
                 $field,
                 esc_html__('Paste the webhook URL from Send2Api. It looks like https://hooks.send2api.com/h/…', 'send2api-for-gravity-forms')
             );
@@ -199,9 +199,9 @@ class Addon extends \GFFeedAddOn
     }
 
     /**
-     * @param array<string, mixed> $field
+     * Current Gravity Forms passes a settings field object. Older builds passed an array.
      */
-    public function validate_webhook_secret(array $field, mixed $value): void
+    public function validate_webhook_secret(object|array $field, mixed $value): void
     {
         if (!is_string($value) || $value === '') {
             return;
@@ -209,7 +209,7 @@ class Addon extends \GFFeedAddOn
 
         $length = strlen($value);
         if ($length < 8 || $length > 200 || preg_match('/[[:cntrl:]]/', $value) === 1) {
-            $this->set_field_error(
+            $this->reject_setting(
                 $field,
                 esc_html__('Use a secret of 8 to 200 characters, on one line, or leave it empty.', 'send2api-for-gravity-forms')
             );
@@ -217,9 +217,9 @@ class Addon extends \GFFeedAddOn
     }
 
     /**
-     * @param array<string, mixed> $field
+     * Current Gravity Forms passes a settings field object. Older builds passed an array.
      */
-    public function validate_field_map(array $field, mixed $value): void
+    public function validate_field_map(object|array $field, mixed $value): void
     {
         if ($this->get_setting('bodyType') !== 'named') {
             return;
@@ -248,7 +248,7 @@ class Addon extends \GFFeedAddOn
                 $label = str_replace('%', '%%', $key === ''
                     ? __('(empty)', 'send2api-for-gravity-forms')
                     : $key);
-                $this->set_field_error(
+                $this->reject_setting(
                     $field,
                     sprintf(
                         /* translators: %s: rejected field name */
@@ -261,7 +261,7 @@ class Addon extends \GFFeedAddOn
             }
 
             if ($selector === '' || ($selector === 'gf_custom' && $custom === '')) {
-                $this->set_field_error(
+                $this->reject_setting(
                     $field,
                     sprintf(
                         /* translators: %s: field name in the Send2Api payload */
@@ -274,7 +274,7 @@ class Addon extends \GFFeedAddOn
             }
 
             if (isset($seen[$key])) {
-                $this->set_field_error(
+                $this->reject_setting(
                     $field,
                     sprintf(
                         /* translators: %s: duplicated field name */
@@ -290,8 +290,28 @@ class Addon extends \GFFeedAddOn
         }
 
         if ($seen === []) {
-            $this->set_field_error($field, esc_html__('Add at least one field to send.', 'send2api-for-gravity-forms'));
+            $this->reject_setting($field, esc_html__('Add at least one field to send.', 'send2api-for-gravity-forms'));
         }
+    }
+
+    /**
+     * Gravity Forms 2.5+ hands the callback a settings field object and expects set_error().
+     * Older builds passed an array into set_field_error().
+     */
+    private function reject_setting(object|array $field, string $message): void
+    {
+        if (is_object($field) && method_exists($field, 'set_error')) {
+            $field->set_error($message);
+
+            return;
+        }
+
+        if (is_object($field)) {
+            $name = isset($field->name) ? (string) $field->name : '';
+            $field = ['name' => $name];
+        }
+
+        $this->set_field_error($field, $message);
     }
 
     /**

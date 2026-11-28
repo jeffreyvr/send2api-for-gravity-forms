@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Saving a feed no longer fatals on current Gravity Forms. The settings validators accept the settings field object.
+
 ## 0.1.0
 
 - Send a Gravity Forms entry to a Send2Api webhook URL, on any Gravity Forms licence, without the official Webhooks Add-On.
