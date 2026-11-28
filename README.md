@@ -4,7 +4,7 @@ Send Gravity Forms entries to a [Send2Api](https://send2api.com) webhook. Send2A
 
 This plugin is free for Send2Api customers. It has no licence key. It is not listed on WordPress.org. Updates come from GitHub releases.
 
-It works with any Gravity Forms licence. It does not use the official Gravity Forms Webhooks Add-On.
+It does not use the official Gravity Forms Webhooks Add-On.
 
 ## How this differs from Send to API for Gravity Forms
 
@@ -16,7 +16,7 @@ This plugin only delivers an entry to your Send2Api webhook. The URL has to be a
 
 - WordPress 6.0 or newer
 - PHP 8.0 or newer
-- Gravity Forms 2.5 or newer, on Personal, Pro, Elite, Nonprofit, or any other licence
+- Gravity Forms 2.5 or newer
 - A Send2Api account
 
 Gravity Forms must be active. The official Webhooks Add-On is not required.

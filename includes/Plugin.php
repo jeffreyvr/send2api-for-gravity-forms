@@ -52,7 +52,7 @@ final class Plugin
 
         if (!class_exists('GFForms')) {
             echo '<div class="notice notice-error"><p>' . esc_html__(
-                'Send2Api for Gravity Forms needs Gravity Forms to be active. Any Gravity Forms licence works. The official Webhooks Add-On is not required.',
+                'Send2Api for Gravity Forms needs Gravity Forms 2.5 or newer to be active. The official Webhooks Add-On is not required.',
                 'send2api-for-gravity-forms'
             ) . '</p></div>';
         }
