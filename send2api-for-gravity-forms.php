@@ -13,8 +13,6 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: send2api-for-gravity-forms
  * Domain Path: /languages
- *
- * @package Send2Api\GravityForms
  */
 
 declare(strict_types=1);

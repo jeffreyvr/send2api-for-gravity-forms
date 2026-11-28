@@ -103,7 +103,7 @@ class Addon extends \GFFeedAddOn
                         'type' => 'text',
                         'required' => true,
                         'class' => 'large',
-                        'tooltip' => esc_html__('Copy this from the top of the webhook in Send2Api. It looks like https://hooks.send2api.com/h/…', 'send2api-for-gravity-forms'),
+                        'tooltip' => esc_html__('Copy this from the top of the webhook in Send2Api. It looks like https://hooks.send2api.com/h/...', 'send2api-for-gravity-forms'),
                         'validation_callback' => [$this, 'validate_webhook_url'],
                     ],
                     [
@@ -181,27 +181,20 @@ class Addon extends \GFFeedAddOn
         return esc_html($url);
     }
 
-    /**
-     * Current Gravity Forms passes a settings field object. Older builds passed an array.
-     */
-    public function validate_webhook_url(object|array $field, mixed $value): void
+    public function validate_webhook_url(object $field, mixed $value): void
     {
         if (!is_string($value) || trim($value) === '') {
             return;
         }
 
         if (WebhookUrl::canonical($value, WebhookUrl::allowedHosts()) === null) {
-            $this->reject_setting(
-                $field,
-                esc_html__('Paste the webhook URL from Send2Api. It looks like https://hooks.send2api.com/h/…', 'send2api-for-gravity-forms')
+            $field->set_error(
+                esc_html__('Paste the webhook URL from Send2Api. It looks like https://hooks.send2api.com/h/...', 'send2api-for-gravity-forms')
             );
         }
     }
 
-    /**
-     * Current Gravity Forms passes a settings field object. Older builds passed an array.
-     */
-    public function validate_webhook_secret(object|array $field, mixed $value): void
+    public function validate_webhook_secret(object $field, mixed $value): void
     {
         if (!is_string($value) || $value === '') {
             return;
@@ -209,17 +202,13 @@ class Addon extends \GFFeedAddOn
 
         $length = strlen($value);
         if ($length < 8 || $length > 200 || preg_match('/[[:cntrl:]]/', $value) === 1) {
-            $this->reject_setting(
-                $field,
+            $field->set_error(
                 esc_html__('Use a secret of 8 to 200 characters, on one line, or leave it empty.', 'send2api-for-gravity-forms')
             );
         }
     }
 
-    /**
-     * Current Gravity Forms passes a settings field object. Older builds passed an array.
-     */
-    public function validate_field_map(object|array $field, mixed $value): void
+    public function validate_field_map(object $field, mixed $value): void
     {
         if ($this->get_setting('bodyType') !== 'named') {
             return;
@@ -248,8 +237,7 @@ class Addon extends \GFFeedAddOn
                 $label = str_replace('%', '%%', $key === ''
                     ? __('(empty)', 'send2api-for-gravity-forms')
                     : $key);
-                $this->reject_setting(
-                    $field,
+                $field->set_error(
                     sprintf(
                         /* translators: %s: rejected field name */
                         __('%s needs to be a name like email or first_name. Names cannot start with a number or contain a dot.', 'send2api-for-gravity-forms'),
@@ -261,8 +249,7 @@ class Addon extends \GFFeedAddOn
             }
 
             if ($selector === '' || ($selector === 'gf_custom' && $custom === '')) {
-                $this->reject_setting(
-                    $field,
+                $field->set_error(
                     sprintf(
                         /* translators: %s: field name in the Send2Api payload */
                         esc_html__('Choose a form field for %s.', 'send2api-for-gravity-forms'),
@@ -274,8 +261,7 @@ class Addon extends \GFFeedAddOn
             }
 
             if (isset($seen[$key])) {
-                $this->reject_setting(
-                    $field,
+                $field->set_error(
                     sprintf(
                         /* translators: %s: duplicated field name */
                         esc_html__('The name %s is used more than once.', 'send2api-for-gravity-forms'),
@@ -290,28 +276,8 @@ class Addon extends \GFFeedAddOn
         }
 
         if ($seen === []) {
-            $this->reject_setting($field, esc_html__('Add at least one field to send.', 'send2api-for-gravity-forms'));
+            $field->set_error(esc_html__('Add at least one field to send.', 'send2api-for-gravity-forms'));
         }
-    }
-
-    /**
-     * Gravity Forms 2.5+ hands the callback a settings field object and expects set_error().
-     * Older builds passed an array into set_field_error().
-     */
-    private function reject_setting(object|array $field, string $message): void
-    {
-        if (is_object($field) && method_exists($field, 'set_error')) {
-            $field->set_error($message);
-
-            return;
-        }
-
-        if (is_object($field)) {
-            $name = isset($field->name) ? (string) $field->name : '';
-            $field = ['name' => $name];
-        }
-
-        $this->set_field_error($field, $message);
     }
 
     /**

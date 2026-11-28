@@ -4,19 +4,12 @@ declare(strict_types=1);
 
 namespace Send2Api\GravityForms;
 
+use YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api;
+
 if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * WordPress update checks against GitHub releases.
- *
- * The default repository is https://github.com/jeffreyvr/send2api-for-gravity-forms/
- * Define SEND2API_GF_GITHUB_REPOSITORY in wp-config.php, or use the
- * send2api_gf_github_repository filter, when the published repository differs.
- * A public repository needs no token. For a private repository, define
- * SEND2API_GF_GITHUB_TOKEN. Never put that token in this plugin.
- */
 final class Updater
 {
     public const DEFAULT_REPOSITORY = 'https://github.com/jeffreyvr/send2api-for-gravity-forms/';
@@ -48,11 +41,7 @@ final class Updater
 
         $api = method_exists($checker, 'getVcsApi') ? $checker->getVcsApi() : null;
         if (is_object($api) && method_exists($api, 'enableReleaseAssets')) {
-            // Install send2api-for-gravity-forms.zip from the release. Skip a
-            // release that does not include it. The value 2 is
-            // Vcs\Api::REQUIRE_RELEASE_ASSETS. The automatic source archive is
-            // wrapped in a folder WordPress does not treat as this plugin.
-            $api->enableReleaseAssets('#^send2api-for-gravity-forms\\.zip$#', 2);
+            $api->enableReleaseAssets('#^send2api-for-gravity-forms\\.zip$#', Api::REQUIRE_RELEASE_ASSETS);
         }
 
         $token = self::token();
