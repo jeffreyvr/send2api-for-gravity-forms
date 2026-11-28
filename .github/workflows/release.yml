@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer
+      - name: Require the tag to match the plugin header
+        run: |
+          header="$(php -r 'preg_match("/^ \* Version:\\s*(\\S+)/m", file_get_contents("send2api-for-gravity-forms.php"), $m); echo $m[1] ?? "";')"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$header" != "$tag" ]; then
+            echo "Plugin header ${header} does not match tag ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+      - name: Build the installable zip
+        run: bash bin/build-release.sh
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/send2api-for-gravity-forms.zip
