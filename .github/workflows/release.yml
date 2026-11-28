@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+    paths:
+      - 'send2api-for-gravity-forms.php'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
@@ -18,16 +23,42 @@ jobs:
           php-version: '8.2'
           coverage: none
           tools: composer
-      - name: Require the tag to match the plugin header
+      - name: Resolve version
+        id: version
         run: |
           header="$(php -r 'preg_match("/^ \* Version:\\s*(\\S+)/m", file_get_contents("send2api-for-gravity-forms.php"), $m); echo $m[1] ?? "";')"
-          tag="${GITHUB_REF_NAME#v}"
-          if [ "$header" != "$tag" ]; then
-            echo "Plugin header ${header} does not match tag ${GITHUB_REF_NAME}"
+          if [ -z "$header" ]; then
+            echo "Version header missing"
             exit 1
           fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$header" != "$tag" ]; then
+              echo "Plugin header ${header} does not match tag ${GITHUB_REF_NAME}"
+              exit 1
+            fi
+          fi
+          echo "version=${header}" >> "$GITHUB_OUTPUT"
+      - name: Skip when this version is already released
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build the installable zip
+        if: steps.existing.outputs.exists != 'true'
         run: bash bin/build-release.sh
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: dist/send2api-for-gravity-forms.zip
+      - name: Publish the GitHub release
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            dist/send2api-for-gravity-forms.zip \
+            --target "${{ github.sha }}" \
+            --title "${{ steps.version.outputs.version }}" \
+            --notes "Test release. In WordPress, upload send2api-for-gravity-forms.zip under Plugins, Add New, Upload Plugin."

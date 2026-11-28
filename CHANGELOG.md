@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 0.1.0
 
 - Send a Gravity Forms entry to a Send2Api webhook URL, on any Gravity Forms licence, without the official Webhooks Add-On.
 - Named fields or the full entry, matching the Send2Api Gravity Forms guide.
