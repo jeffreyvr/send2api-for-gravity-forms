@@ -9,12 +9,11 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * What Send2Api answered. Accepted requests are 2xx and include an event id.
  * Filtered requests use the same 200, so the sender does not retry them.
- * 429 and 5xx (except 501) are worth one later attempt. Other 4xx are not.
  */
 final class DeliveryResult
 {
+    private const HTTP_NOT_IMPLEMENTED = 501;
     /**
      * @param array<string, array<int, string>> $fieldErrors
      */
@@ -62,7 +61,7 @@ final class DeliveryResult
             $transportError !== null
             || $status === null
             || $status === 429
-            || ($status >= 500 && $status !== 501)
+            || ($status >= 500 && $status !== self::HTTP_NOT_IMPLEMENTED)
         );
 
         $retryAfter = null;
@@ -93,10 +92,6 @@ final class DeliveryResult
         return implode(' ', $parts);
     }
 
-    /**
-     * @param array<string, mixed> $headers
-     * @return array<string, mixed>
-     */
     private static function lowerHeaders(array $headers): array
     {
         $lower = [];
@@ -107,9 +102,6 @@ final class DeliveryResult
         return $lower;
     }
 
-    /**
-     * @return array<string, array<int, string>>
-     */
     private static function fieldErrors(mixed $errors): array
     {
         if (!is_array($errors)) {

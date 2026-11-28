@@ -8,10 +8,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * Sends one entry to one feed and, when Send2Api never accepted it, asks
- * WordPress cron to try again.
- */
 final class Dispatcher
 {
     public const RETRY_HOOK = 'send2api_gf_retry';
@@ -87,11 +83,6 @@ final class Dispatcher
         (new self($addon))->send($feed, $entry, $form, $attempt);
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $form
-     */
     private function deliver(array $feed, array $entry, array $form, int $entryId, int $feedId, int $attempt): void
     {
         $url = $this->addon->webhook_target($feed);

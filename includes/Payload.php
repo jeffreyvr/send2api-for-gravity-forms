@@ -9,8 +9,6 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * JSON bodies Send2Api documents for Gravity Forms.
- *
  * Named fields become input.body.email. A full entry keeps Gravity Forms field
  * ids, so input.body["1.3"] still works. Send2Api rejects JSON larger than 1 MiB.
  */
@@ -76,9 +74,6 @@ final class Payload
         return strlen($json) > self::MAX_BYTES;
     }
 
-    /**
-     * @param array<mixed> $payload
-     */
     private static function toObject(array $payload): \stdClass
     {
         $object = new \stdClass();
@@ -123,9 +118,6 @@ final class Payload
         return is_object($value) || is_resource($value);
     }
 
-    /**
-     * @param array<mixed> $value
-     */
     private static function isList(array $value): bool
     {
         $index = 0;

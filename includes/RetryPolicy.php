@@ -9,9 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Send2Api retries the steps after it has accepted an entry. This plugin only
- * retries when the entry never got that far: the request did not connect, the
- * account is over quota (429), or Send2Api asked the sender to try again (5xx).
+ * Send2Api retries the steps after it has accepted an entry.
  */
 final class RetryPolicy
 {
