@@ -8,9 +8,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * POST helper around the WordPress HTTP API.
- */
 final class WordPressTransport
 {
     /**

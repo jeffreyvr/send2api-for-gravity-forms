@@ -8,11 +8,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * A Send2Api ingest URL: https://hooks.send2api.com/h/{key}
- *
- * The key is the webhook's ingest key. Send2Api answers 404 for anything else.
- */
 final class WebhookUrl
 {
     public const DEFAULT_HOST = 'hooks.send2api.com';
@@ -44,10 +39,6 @@ final class WebhookUrl
     }
 
     /**
-     * Hostnames this site may send entries to. The default is the production
-     * ingest host. The filter replaces that list with exact hostnames, for a
-     * staging ingest host. It does not accept arbitrary URLs.
-     *
      * @return array<int, string>
      */
     public static function allowedHosts(): array
@@ -63,9 +54,6 @@ final class WebhookUrl
         return $clean === [] ? $hosts : $clean;
     }
 
-    /**
-     * @return array{host: string, path: string}|null
-     */
     private static function parts(string $url): ?array
     {
         $url = trim($url);
@@ -103,10 +91,6 @@ final class WebhookUrl
         ];
     }
 
-    /**
-     * @param array<mixed> $hosts
-     * @return array<int, string>
-     */
     private static function normalizeHosts(array $hosts): array
     {
         $clean = [];
