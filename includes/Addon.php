@@ -72,7 +72,7 @@ class Addon extends \GFFeedAddOn
 
     public function get_menu_icon(): string
     {
-        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" aria-hidden="true"><path d="M3.03 3.67 L5.87 11.3 L5.87 12.7 L3.03 20.33 L21.9 12 Z" fill="none" stroke-linejoin="miter" stroke-miterlimit="8"></path><path d="M6.2 12 H19.4" fill="none"></path></svg>';
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;display:block"><path fill="currentColor" stroke="none" d="M2.09 4.02L4.93 11.65L6.81 10.95L3.97 3.32ZM4.87 11.3L4.87 12.7L6.87 12.7L6.87 11.3ZM4.93 12.35L2.09 19.98L3.97 20.68L6.81 13.05ZM3.43 21.24L22.3 12.91L21.5 11.09L2.63 19.42ZM22.3 11.09L3.43 2.76L2.63 4.58L21.5 12.91ZM6.2 11H19.4V13H6.2Z"/></svg>';
     }
 
     /**

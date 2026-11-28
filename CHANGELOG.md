@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- The form settings icon is a filled Send2Api mark, so Gravity Forms can paint it.
+
 ## 0.1.2
 
 - The form settings tab uses the Send2Api icon.
