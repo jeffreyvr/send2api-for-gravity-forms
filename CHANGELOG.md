@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- The form settings icon uses the original Send2Api stroke, kept visible against Gravity Forms' fill rule.
+
 ## 0.1.3
 
 - The form settings icon is a filled Send2Api mark, so Gravity Forms can paint it.

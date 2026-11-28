@@ -50,9 +50,16 @@ class Addon extends \GFFeedAddOn
     {
         parent::init();
 
+        add_action('admin_print_styles', [$this, 'print_menu_icon_css'], 99);
+
         $this->add_delayed_payment_support([
             'option_label' => esc_html__('Send the entry to Send2Api only after payment is received.', 'send2api-for-gravity-forms'),
         ]);
+    }
+
+    public function print_menu_icon_css(): void
+    {
+        echo '<style id="send2api-gf-menu-icon">.send2api-gf-icon,.send2api-gf-icon path{fill:none!important;stroke:currentColor!important;stroke-width:2px!important;stroke-linejoin:miter!important;stroke-linecap:butt!important}.send2api-gf-icon{width:20px;height:20px;display:block}</style>';
     }
 
     /**
@@ -72,7 +79,7 @@ class Addon extends \GFFeedAddOn
 
     public function get_menu_icon(): string
     {
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;display:block"><path fill="currentColor" stroke="none" d="M2.09 4.02L4.93 11.65L6.81 10.95L3.97 3.32ZM4.87 11.3L4.87 12.7L6.87 12.7L6.87 11.3ZM4.93 12.35L2.09 19.98L3.97 20.68L6.81 13.05ZM3.43 21.24L22.3 12.91L21.5 11.09L2.63 19.42ZM22.3 11.09L3.43 2.76L2.63 4.58L21.5 12.91ZM6.2 11H19.4V13H6.2Z"/></svg>';
+        return '<svg class="send2api-gf-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;display:block"><path d="M3.03 3.67 L5.87 11.3 L5.87 12.7 L3.03 20.33 L21.9 12 Z" style="fill:none;stroke:currentColor;stroke-width:2px;stroke-linejoin:miter;stroke-miterlimit:8;stroke-linecap:butt"/><path d="M6.2 12 H19.4" style="fill:none;stroke:currentColor;stroke-width:2px;stroke-linecap:butt"/></svg>';
     }
 
     /**
