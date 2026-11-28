@@ -1,0 +1,6 @@
+/dist/
+/vendor/bin/
+.phpunit.cache/
+.phpunit.result.cache
+.idea/
+.DS_Store
