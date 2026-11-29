@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0
+
+- Turn on Sign requests and paste the secret generated on the webhook in Send2Api.
+- After you save, the secret is shown masked. Paste a new secret to replace it.
+- A feed that already has a webhook secret keeps sending that header until Sign requests is turned on.
+- If the signature does not match, the entry note tells you to check the secret.
+- A secret that cannot be read is not sent, and saving the rest of the feed leaves it stored.
+- A retry that cannot load the entry or the form is tried again, then recorded as failed.
+- WordPress offers an update only when the release includes send2api-for-gravity-forms.zip.
+
 ## 0.1.4
 
 - The form settings icon uses the original Send2Api stroke, kept visible against Gravity Forms' fill rule.

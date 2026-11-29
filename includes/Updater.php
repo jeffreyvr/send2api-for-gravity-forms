@@ -14,6 +14,8 @@ final class Updater
 {
     public const DEFAULT_REPOSITORY = 'https://github.com/jeffreyvr/send2api-for-gravity-forms/';
 
+    public const STRATEGY_FILTER = 'puc_vcs_update_detection_strategies-send2api-for-gravity-forms';
+
     public static function register(string $pluginFile): void
     {
         $repository = self::repository();
@@ -43,11 +45,29 @@ final class Updater
         if (is_object($api) && method_exists($api, 'enableReleaseAssets')) {
             $api->enableReleaseAssets('#^send2api-for-gravity-forms\\.zip$#', Api::REQUIRE_RELEASE_ASSETS);
         }
+        if (function_exists('add_filter')) {
+            add_filter(self::STRATEGY_FILTER, [self::class, 'releaseAssetsOnly']);
+        }
 
         $token = self::token();
         if ($token !== '' && method_exists($checker, 'setAuthentication')) {
             $checker->setAuthentication($token);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $strategies
+     * @return array<string, mixed>
+     */
+    public static function releaseAssetsOnly(array $strategies): array
+    {
+        if (!isset($strategies[Api::STRATEGY_LATEST_RELEASE])) {
+            return [];
+        }
+
+        return [
+            Api::STRATEGY_LATEST_RELEASE => $strategies[Api::STRATEGY_LATEST_RELEASE],
+        ];
     }
 
     public static function repository(): string
