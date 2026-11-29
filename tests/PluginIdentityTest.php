@@ -43,6 +43,7 @@ final class PluginIdentityTest extends TestCase
         $dispatcher = (string) file_get_contents(dirname(__DIR__) . '/includes/Dispatcher.php');
 
         $this->assertStringContainsString("'X-Webhook-Secret'", $dispatcher);
+        $this->assertStringContainsString("'X-Send2Api-Signature'", $dispatcher);
         $this->assertStringContainsString("'Accept' => 'application/json'", $dispatcher);
     }
 
