@@ -3,7 +3,7 @@
  * Plugin Name: Send2Api for Gravity Forms
  * Plugin URI: https://send2api.com
  * Description: Send Gravity Forms entries to a Send2Api webhook. Requires Gravity Forms 2.5 or newer. The official Webhooks Add-On is not required.
- * Version: 0.1.4
+ * Version: 1.0.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * Requires Plugins: gravityforms
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SEND2API_GF_VERSION', '0.1.4');
+define('SEND2API_GF_VERSION', '1.0.0');
 define('SEND2API_GF_FILE', __FILE__);
 define('SEND2API_GF_DIR', __DIR__);
 

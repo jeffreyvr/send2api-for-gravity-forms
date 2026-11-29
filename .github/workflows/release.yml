@@ -57,8 +57,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ steps.version.outputs.version }}" \
+          version="${{ steps.version.outputs.version }}"
+          notes="$(mktemp)"
+          awk -v ver="$version" '
+            $0 == "## " ver { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md | sed '/./,$!d' > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "Upload send2api-for-gravity-forms.zip under Plugins, Add New, Upload Plugin." > "$notes"
+          fi
+          gh release create "v${version}" \
             dist/send2api-for-gravity-forms.zip \
             --target "${{ github.sha }}" \
-            --title "${{ steps.version.outputs.version }}" \
-            --notes "Test release. In WordPress, upload send2api-for-gravity-forms.zip under Plugins, Add New, Upload Plugin."
+            --title "${version}" \
+            --notes-file "$notes"
