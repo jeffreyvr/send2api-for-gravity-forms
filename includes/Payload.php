@@ -8,18 +8,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * Named fields become input.body.email. A full entry keeps Gravity Forms field
- * ids, so input.body["1.3"] still works. Send2Api rejects JSON larger than 1 MiB.
- */
 final class Payload
 {
     public const MAX_BYTES = 1048576;
 
-    /**
-     * @param array<mixed> $fields
-     * @return array<string, mixed>
-     */
     public static function named(array $fields): array
     {
         $payload = [];
@@ -34,10 +26,6 @@ final class Payload
         return $payload;
     }
 
-    /**
-     * @param array<mixed> $entry
-     * @return array<string, mixed>
-     */
     public static function fullEntry(array $entry): array
     {
         $payload = [];
@@ -56,15 +44,12 @@ final class Payload
         return preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key) === 1;
     }
 
-    /**
-     * @param array<string, mixed> $payload
-     */
     public static function encode(array $payload): ?string
     {
-        $json = json_encode(
-            self::toObject($payload),
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
-        );
+        $object = self::toObject($payload);
+        $json = function_exists('wp_json_encode')
+            ? wp_json_encode($object, JSON_INVALID_UTF8_SUBSTITUTE)
+            : json_encode($object, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return is_string($json) ? $json : null;
     }

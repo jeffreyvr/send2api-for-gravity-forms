@@ -16,11 +16,6 @@ final class Dispatcher
     {
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $form
-     */
     public function send(array $feed, array $entry, array $form, int $attempt): void
     {
         $entryId = (int) rgar($entry, 'id');
@@ -63,24 +58,39 @@ final class Dispatcher
             return;
         }
 
-        $feed = $addon->get_feed($feedId);
+        $feed = $addon->stored_feed($feedId);
         if (!is_array($feed) || empty($feed['is_active'])) {
             $addon->note($entryId, __('Send2Api feed is no longer active, so this entry was not sent again.', 'send2api-for-gravity-forms'));
 
             return;
         }
 
+        $dispatcher = new self($addon);
         $entry = \GFAPI::get_entry($entryId);
         if (is_wp_error($entry) || !is_array($entry)) {
+            $dispatcher->retryLaterOrFail(
+                $entryId,
+                $feedId,
+                $attempt,
+                __('This entry could not be loaded, so it was not sent to Send2Api.', 'send2api-for-gravity-forms')
+            );
+
             return;
         }
 
         $form = \GFAPI::get_form(rgar($entry, 'form_id'));
         if (!is_array($form) || empty($form['id'])) {
+            $dispatcher->retryLaterOrFail(
+                $entryId,
+                $feedId,
+                $attempt,
+                __('The form for this entry could not be loaded, so it was not sent to Send2Api.', 'send2api-for-gravity-forms')
+            );
+
             return;
         }
 
-        (new self($addon))->send($feed, $entry, $form, $attempt);
+        $dispatcher->send($feed, $entry, $form, $attempt);
     }
 
     private function deliver(array $feed, array $entry, array $form, int $entryId, int $feedId, int $attempt): void
@@ -134,9 +144,51 @@ final class Dispatcher
             'Accept' => 'application/json',
             'User-Agent' => 'Send2Api-for-Gravity-Forms/' . SEND2API_GF_VERSION . ' (+https://send2api.com)',
         ];
-        $secret = $this->addon->webhook_secret($feed);
-        if ($secret !== '') {
-            $headers['X-Webhook-Secret'] = $secret;
+        if ($this->addon->requests_are_signed($feed)) {
+            $secret = $this->addon->signing_secret($feed);
+            if ($secret === null) {
+                $this->finishFailure(
+                    $entryId,
+                    $feedId,
+                    $attempt,
+                    __('The secret from Send2Api could not be read, so this entry was not sent. Open the feed, paste the secret again, and save.', 'send2api-for-gravity-forms'),
+                    null
+                );
+
+                return;
+            }
+            if ($secret === '') {
+                $this->finishFailure(
+                    $entryId,
+                    $feedId,
+                    $attempt,
+                    __('Paste the secret from Send2Api, then save the feed. The entry was not sent.', 'send2api-for-gravity-forms'),
+                    null
+                );
+
+                return;
+            }
+
+            $timestamp = time();
+            $headers['Content-Type'] = 'application/json';
+            $headers['X-Send2Api-Timestamp'] = (string) $timestamp;
+            $headers['X-Send2Api-Signature'] = RequestSignature::header($secret, $timestamp, $json);
+        } else {
+            $secret = $this->addon->webhook_secret($feed);
+            if ($secret === null) {
+                $this->finishFailure(
+                    $entryId,
+                    $feedId,
+                    $attempt,
+                    __('The webhook secret could not be read, so this entry was not sent. Open the feed, paste the secret again, and save.', 'send2api-for-gravity-forms'),
+                    null
+                );
+
+                return;
+            }
+            if ($secret !== '') {
+                $headers['X-Webhook-Secret'] = $secret;
+            }
         }
 
         $response = (new WordPressTransport())->post($url, $json, $headers);
@@ -174,6 +226,13 @@ final class Dispatcher
             return;
         }
 
+        if ($result->status === 401) {
+            $message = __('Send2Api rejected the entry because the signature didn\'t match. Check that the secret in this feed is the one Send2Api generated for this webhook.', 'send2api-for-gravity-forms');
+            $this->finishFailure($entryId, $feedId, $attempt, $message, $message);
+
+            return;
+        }
+
         $delay = RetryPolicy::nextDelay($result, $attempt);
         $message = $this->failureMessage($result, $delay);
         if ($delay === null) {
@@ -199,6 +258,37 @@ final class Dispatcher
         ]);
         $this->addon->note($entryId, $message);
         $this->error(sprintf('Entry %d was not accepted by Send2Api for feed %d. %s', $entryId, $feedId, $message));
+    }
+
+    private function retryLaterOrFail(int $entryId, int $feedId, int $attempt, string $message): void
+    {
+        $waiting = new DeliveryResult(false, true, null, null, null, [], null, $message);
+        $delay = RetryPolicy::nextDelay($waiting, $attempt);
+        if ($delay !== null && $this->schedule($entryId, $feedId, $attempt + 1, $delay)) {
+            if (function_exists('human_time_diff')) {
+                $message .= ' ' . sprintf(
+                    /* translators: %s: approximate delay, such as "1 minute" */
+                    __('WordPress will try again in %s.', 'send2api-for-gravity-forms'),
+                    human_time_diff(time(), time() + $delay)
+                );
+            }
+            $this->addon->remember($entryId, $feedId, [
+                'status' => 'retrying',
+                'event_id' => '',
+                'attempts' => $attempt,
+                'last_error' => $message,
+            ]);
+            $this->addon->note($entryId, $message);
+            $this->error(sprintf('Entry %d was not loaded for Send2Api feed %d. %s', $entryId, $feedId, $message));
+
+            return;
+        }
+
+        if ($delay !== null) {
+            $message = trim($message . ' ' . __('WordPress could not schedule a retry.', 'send2api-for-gravity-forms'));
+        }
+
+        $this->finishFailure($entryId, $feedId, $attempt, $message, $message);
     }
 
     private function finishFailure(int $entryId, int $feedId, int $attempt, string $message, ?string $detail): void

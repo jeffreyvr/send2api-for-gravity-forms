@@ -62,9 +62,6 @@ class Addon extends \GFFeedAddOn
         echo '<style id="send2api-gf-menu-icon">.send2api-gf-icon,.send2api-gf-icon path{fill:none!important;stroke:currentColor!important;stroke-width:2px!important;stroke-linejoin:miter!important;stroke-linecap:butt!important}.send2api-gf-icon{width:20px;height:20px;display:block}</style>';
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function minimum_requirements(): array
     {
         return [
@@ -82,9 +79,6 @@ class Addon extends \GFFeedAddOn
         return '<svg class="send2api-gf-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;display:block"><path d="M3.03 3.67 L5.87 11.3 L5.87 12.7 L3.03 20.33 L21.9 12 Z" style="fill:none;stroke:currentColor;stroke-width:2px;stroke-linejoin:miter;stroke-miterlimit:8;stroke-linecap:butt"/><path d="M6.2 12 H19.4" style="fill:none;stroke:currentColor;stroke-width:2px;stroke-linecap:butt"/></svg>';
     }
 
-    /**
-     * @return array<int, array<string, mixed>>
-     */
     public function feed_settings_fields(): array
     {
         return [
@@ -114,13 +108,13 @@ class Addon extends \GFFeedAddOn
                         'validation_callback' => [$this, 'validate_webhook_url'],
                     ],
                     [
-                        'name' => 'webhookSecret',
-                        'label' => esc_html__('Webhook secret', 'send2api-for-gravity-forms'),
-                        'type' => 'text',
-                        'class' => 'medium',
-                        'tooltip' => esc_html__('Optional. Sent as the request header X-Webhook-Secret. In the Send2Api trigger, set Only run when so that header matches this value. The setup guide shows the condition.', 'send2api-for-gravity-forms'),
-                        'validation_callback' => [$this, 'validate_webhook_secret'],
+                        'name' => 'signRequests',
+                        'label' => esc_html__('Sign requests', 'send2api-for-gravity-forms'),
+                        'type' => 'toggle',
+                        'default_value' => '0',
                     ],
+                    ...$this->signing_secret_fields(),
+                    ...$this->legacy_secret_notice(),
                     [
                         'name' => 'bodyType',
                         'label' => esc_html__('What to send', 'send2api-for-gravity-forms'),
@@ -167,9 +161,6 @@ class Addon extends \GFFeedAddOn
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function feed_list_columns(): array
     {
         return [
@@ -178,9 +169,6 @@ class Addon extends \GFFeedAddOn
         ];
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     */
     public function get_column_value_webhookUrl(array $feed): string
     {
         $url = (string) rgars($feed, 'meta/webhookUrl');
@@ -201,16 +189,23 @@ class Addon extends \GFFeedAddOn
         }
     }
 
-    public function validate_webhook_secret(object $field, mixed $value): void
+    public function validate_signing_secret(object $field, mixed $value): void
     {
-        if (!is_string($value) || $value === '') {
+        if (!$this->setting_enabled('signRequests')) {
             return;
         }
 
-        $length = strlen($value);
-        if ($length < 8 || $length > 200 || preg_match('/[[:cntrl:]]/', $value) === 1) {
+        $posted = is_string($value) ? trim($value) : '';
+        $replacing = $this->setting_enabled('replaceSigningSecret');
+        $stored = $this->current_stored('signingSecret');
+        if ($posted === '' && $stored !== null && !$replacing) {
+            return;
+        }
+
+        $length = strlen($posted);
+        if ($length < 8 || $length > 200 || preg_match('/[[:cntrl:]]/', $posted) === 1) {
             $field->set_error(
-                esc_html__('Use a secret of 8 to 200 characters, on one line, or leave it empty.', 'send2api-for-gravity-forms')
+                esc_html__('Paste the secret Send2Api generated for this webhook.', 'send2api-for-gravity-forms')
             );
         }
     }
@@ -287,71 +282,84 @@ class Addon extends \GFFeedAddOn
         }
     }
 
-    /**
-     * @param array<string, mixed> $settings
-     * @return array<string, mixed>|bool
-     */
     public function save_feed_settings($feed_id, $form_id, $settings)
     {
-        if (isset($settings['webhookSecret']) && is_string($settings['webhookSecret']) && $settings['webhookSecret'] !== '') {
-            $encrypted = $this->encrypt_secret($settings['webhookSecret']);
-            if ($encrypted !== null) {
-                $settings['webhookSecret'] = $encrypted;
+        unset($settings['replaceSigningSecret'], $settings['signingSecretSaved'], $settings['legacySecretNotice']);
+
+        $legacy = $this->stored_setting($feed_id, 'webhookSecret');
+        if ($legacy !== null) {
+            $settings['webhookSecret'] = $legacy;
+        } else {
+            unset($settings['webhookSecret']);
+        }
+
+        $posted = isset($settings['signingSecret']) && is_string($settings['signingSecret'])
+            ? trim($settings['signingSecret'])
+            : '';
+        $existing = $this->stored_setting($feed_id, 'signingSecret');
+        if ($posted === '') {
+            if ($existing !== null) {
+                $settings['signingSecret'] = $existing;
+            } else {
+                unset($settings['signingSecret']);
             }
+        } elseif ($existing !== null && strlen($existing) === strlen($posted) && hash_equals($existing, $posted)) {
+            $settings['signingSecret'] = $existing;
+        } else {
+            $encrypted = $this->encrypt_secret($posted);
+            $settings['signingSecret'] = $encrypted ?? $posted;
         }
 
         return parent::save_feed_settings($feed_id, $form_id, $settings);
     }
 
-    /**
-     * @return array<string, mixed>|false
-     */
     public function get_feed($id)
     {
         $feed = parent::get_feed($id);
-        if (!is_array($feed) || empty($feed['meta']['webhookSecret']) || !is_string($feed['meta']['webhookSecret'])) {
+        if (!is_array($feed)) {
             return $feed;
         }
 
-        $feed['meta']['webhookSecret'] = $this->decrypt_secret($feed['meta']['webhookSecret']);
+        if (isset($feed['meta']) && is_array($feed['meta'])) {
+            $feed['meta']['signingSecret'] = '';
+            unset($feed['meta']['webhookSecret']);
+        }
 
         return $feed;
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $form
-     */
+    public function stored_feed($id)
+    {
+        return parent::get_feed($id);
+    }
+
     public function process_feed($feed, $entry, $form): void
     {
         (new Dispatcher($this))->send($feed, $entry, $form, 1);
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     */
     public function webhook_target(array $feed): ?string
     {
         return WebhookUrl::canonical((string) rgars($feed, 'meta/webhookUrl'), WebhookUrl::allowedHosts());
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     */
-    public function webhook_secret(array $feed): string
+    public function requests_are_signed(array $feed): bool
     {
-        $stored = rgars($feed, 'meta/webhookSecret');
+        $value = rgars($feed, 'meta/signRequests');
 
-        return is_string($stored) ? $this->decrypt_secret($stored) : '';
+        return $value === '1' || $value === 1 || $value === true || $value === 'true';
     }
 
-    /**
-     * @param array<string, mixed> $feed
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $form
-     * @return array<string, mixed>
-     */
+    public function signing_secret(array $feed): ?string
+    {
+        return $this->readable_secret($feed, 'signingSecret');
+    }
+
+    public function webhook_secret(array $feed): ?string
+    {
+        return $this->readable_secret($feed, 'webhookSecret');
+    }
+
     public function mapped_fields(array $feed, array $entry, array $form): array
     {
         $rows = rgars($feed, 'meta/fieldMap');
@@ -394,13 +402,6 @@ class Addon extends \GFFeedAddOn
         return $fields;
     }
 
-    /**
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $feed
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $form
-     * @return array<string, mixed>
-     */
     public function filter_payload(array $payload, array $feed, array $entry, array $form): array
     {
         if (!function_exists('apply_filters')) {
@@ -421,9 +422,6 @@ class Addon extends \GFFeedAddOn
         \GFAPI::add_note($entryId, 0, 'Send2Api', $message, 'send2api');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function recall(int $entryId, int $feedId): array
     {
         if (!function_exists('gform_get_meta')) {
@@ -435,9 +433,6 @@ class Addon extends \GFFeedAddOn
         return is_array($meta) ? $meta : [];
     }
 
-    /**
-     * @param array<string, mixed> $meta
-     */
     public function remember(int $entryId, int $feedId, array $meta): void
     {
         if (!function_exists('gform_update_meta')) {
@@ -480,7 +475,163 @@ class Addon extends \GFFeedAddOn
         return 's2a1:' . $encrypted;
     }
 
-    private function decrypt_secret(string $stored): string
+    private function signing_secret_fields(): array
+    {
+        $whenSigned = [
+            'live' => true,
+            'fields' => [
+                [
+                    'field' => 'signRequests',
+                    'values' => ['1', 1, true, 'true'],
+                ],
+            ],
+        ];
+        $help = esc_html__('In Send2Api, open your webhook, set Only accept requests from to Gravity Forms (Send2Api add-on) and click Generate a secret. Paste it here.', 'send2api-for-gravity-forms');
+        $plain = $this->saved_signing_secret_plain();
+        if ($plain === null && $this->current_stored('signingSecret') === null) {
+            return [[
+                'name' => 'signingSecret',
+                'label' => esc_html__('Secret from Send2Api', 'send2api-for-gravity-forms'),
+                'type' => 'text',
+                'class' => 'large',
+                'description' => $help,
+                'dependency' => $whenSigned,
+                'validation_callback' => [$this, 'validate_signing_secret'],
+            ]];
+        }
+
+        $fields = [];
+        if (is_string($plain)) {
+            $fields[] = [
+                'name' => 'signingSecretSaved',
+                'type' => 'html',
+                'html' => '<p>' . esc_html__('Secret from Send2Api', 'send2api-for-gravity-forms') . ' <code>' . esc_html($this->mask_secret($plain)) . '</code></p><p class="description">' . $help . '</p>',
+                'dependency' => $whenSigned,
+            ];
+            $fields[] = [
+                'name' => 'replaceSigningSecret',
+                'label' => esc_html__('Replace secret', 'send2api-for-gravity-forms'),
+                'type' => 'checkbox',
+                'choices' => [
+                    [
+                        'name' => 'replaceSigningSecret',
+                        'label' => esc_html__('Paste a new secret', 'send2api-for-gravity-forms'),
+                    ],
+                ],
+                'dependency' => $whenSigned,
+            ];
+        } else {
+            $fields[] = [
+                'name' => 'signingSecretSaved',
+                'type' => 'html',
+                'html' => '<p class="description">' . esc_html__('The saved secret could not be read. Paste it again.', 'send2api-for-gravity-forms') . '</p>',
+                'dependency' => $whenSigned,
+            ];
+        }
+
+        $inputDependency = $whenSigned;
+        if (is_string($plain)) {
+            $inputDependency['fields'][] = [
+                'field' => 'replaceSigningSecret',
+                'values' => ['1', 1, true, 'true'],
+            ];
+        }
+        $fields[] = [
+            'name' => 'signingSecret',
+            'label' => esc_html__('Secret from Send2Api', 'send2api-for-gravity-forms'),
+            'type' => 'text',
+            'class' => 'large',
+            'description' => $help,
+            'dependency' => $inputDependency,
+            'validation_callback' => [$this, 'validate_signing_secret'],
+        ];
+
+        return $fields;
+    }
+
+    private function legacy_secret_notice(): array
+    {
+        if ($this->current_stored('webhookSecret') === null) {
+            return [];
+        }
+
+        return [[
+            'name' => 'legacySecretNotice',
+            'type' => 'html',
+            'html' => '<p class="description">' . esc_html__('This feed still sends the webhook secret saved earlier, until you turn on Sign requests.', 'send2api-for-gravity-forms') . '</p>',
+        ]];
+    }
+
+    private function saved_signing_secret_plain(): ?string
+    {
+        $stored = $this->current_stored('signingSecret');
+        if ($stored === null) {
+            return null;
+        }
+
+        return $this->decrypt_secret($stored);
+    }
+
+    private function mask_secret(string $secret): string
+    {
+        $secret = trim($secret);
+        if (str_starts_with($secret, 'whsec_')) {
+            return 'whsec_' . str_repeat('•', 8);
+        }
+
+        return str_repeat('•', 12);
+    }
+
+    private function current_stored(string $key): ?string
+    {
+        if (!method_exists($this, 'get_current_feed')) {
+            return null;
+        }
+
+        $feed = $this->get_current_feed();
+        if (!is_array($feed) || !isset($feed['meta']) || !is_array($feed['meta'])) {
+            return null;
+        }
+
+        $value = $feed['meta'][$key] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function setting_enabled(string $name): bool
+    {
+        if (!method_exists($this, 'get_setting')) {
+            return false;
+        }
+
+        $value = $this->get_setting($name);
+
+        return $value === '1' || $value === 1 || $value === true || $value === 'true';
+    }
+
+    private function readable_secret(array $feed, string $key): ?string
+    {
+        $stored = rgars($feed, 'meta/' . $key);
+        if (!is_string($stored) || $stored === '') {
+            return '';
+        }
+
+        $plain = $this->decrypt_secret($stored);
+
+        return is_string($plain) ? trim($plain) : null;
+    }
+
+    private function stored_setting($feedId, string $key): ?string
+    {
+        $feed = parent::get_feed($feedId);
+        if (!is_array($feed) || empty($feed['meta'][$key]) || !is_string($feed['meta'][$key])) {
+            return null;
+        }
+
+        return $feed['meta'][$key];
+    }
+
+    private function decrypt_secret(string $stored): ?string
     {
         if (!str_starts_with($stored, 's2a1:')) {
             return $stored;
@@ -488,12 +639,12 @@ class Addon extends \GFFeedAddOn
 
         $payload = substr($stored, 5);
         if ($payload === '' || !class_exists('GFCommon') || !method_exists('GFCommon', 'openssl_decrypt')) {
-            return $stored;
+            return null;
         }
 
         $plain = \GFCommon::openssl_decrypt($payload);
         if (!is_string($plain) || $plain === '') {
-            return $stored;
+            return null;
         }
 
         return $plain;
